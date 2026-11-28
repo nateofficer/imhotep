@@ -1924,8 +1924,8 @@ def view_applications():
     if not apps:
         html += '<p>No applications yet.</p>'
     else:
-        html += '''<form method="POST" action="/applications/bulk-email" id="bulk-email-form">
-        <div style="background:#f0f4ff;border:1px solid #c0d0f0;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        html += '<form method="POST" action="/applications/bulk-email" id="bulk-email-form">'
+        html += '''<div style="background:#f0f4ff;border:1px solid #c0d0f0;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
           <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
             <input type="checkbox" id="select-all-apps" onchange="document.querySelectorAll('.app-check').forEach(c=>c.checked=this.checked)" style="width:16px;height:16px;">
             Select All
@@ -2004,7 +2004,6 @@ def view_applications():
                 </form>
             </div>
             '''
-    html += '</form>'
     html += '</form>  <!-- end bulk-email-form -->'
 
     return html
