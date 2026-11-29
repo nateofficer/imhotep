@@ -8658,9 +8658,9 @@ def admin_cleanup():
 @app.route('/applications/bulk-email', methods=['POST'])
 @login_required
 def applications_bulk_email():
-    import smtplib
-    from email.mime.text import MIMEText
-    from email.mime.multipart import MIMEMultipart
+    import urllib.request
+    import urllib.error
+    import json as _json
 
     candidate_ids = request.form.getlist('candidate_ids')
     if not candidate_ids:
@@ -8690,25 +8690,33 @@ def applications_bulk_email():
         body = (
             f"Hi {c['first_name']},\n\n"
             "We hope you're doing well! We wanted to follow up on your application "
-            "with Casey's Cleaning.\n\n"
+            "with Casey's Cleaning.\n"
             "We're currently hiring in your area and wanted to check in -- "
             "are you still interested in the position?\n\n"
             "If so, simply reply to this email and we'll get you scheduled for a "
             "quick phone interview. It only takes about 10 minutes!\n\n"
-            "Looking forward to hearing from you,\n\n"
+            "Looking forward to hearing from you,\n"
             "Nathan\nCasey's Cleaning\nnathan@caseyscleaning.com"
         )
         try:
-            msg = MIMEMultipart()
-            msg['From'] = FROM_EMAIL
-            msg['To'] = c['email']
-            msg['Subject'] = subject
-            msg['Reply-To'] = REPLY_TO
-            msg.attach(MIMEText(body, 'plain'))
-            with smtplib.SMTP('smtp.resend.com', 587) as srv:
-                srv.ehlo(); srv.starttls()
-                srv.login('resend', RESEND_KEY)
-                srv.sendmail(FROM_EMAIL, c['email'], msg.as_string())
+            payload = _json.dumps({
+                'from': FROM_EMAIL,
+                'to': [c['email']],
+                'reply_to': REPLY_TO,
+                'subject': subject,
+                'text': body
+            }).encode('utf-8')
+            req = urllib.request.Request(
+                'https://api.resend.com/emails',
+                data=payload,
+                headers={
+                    'Authorization': f'Bearer {RESEND_KEY}',
+                    'Content-Type': 'application/json'
+                },
+                method='POST'
+            )
+            with urllib.request.urlopen(req) as resp:
+                resp.read()
             sent.append(f"{c['first_name']} {c['last_name']} &lt;{c['email']}&gt;")
         except Exception as ex:
             failed.append(f"{c['first_name']} {c['last_name']} ({ex})")
@@ -8724,8 +8732,6 @@ def applications_bulk_email():
     html += '<p style="margin-top:24px;"><a href="/applications" class="btn btn-primary">Back to Applications</a></p>'
     return html
 
-@app.route('/trainee/<int:trainee_id>/delete', methods=['POST'])
-@login_required
 def delete_trainee(trainee_id):
     import traceback
     conn = get_db()
