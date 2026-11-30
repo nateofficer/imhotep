@@ -1965,9 +1965,7 @@ def view_applications():
             hire_button = ''
             if not app_row['hired']:
                 hire_button = f'''
-                <form method="POST" action="/hire/{app_row['id']}" style="display:inline-block; margin-top:10px; box-shadow:none; padding:0; background:none;">
-                    <button class="btn btn-success" type="submit">Hire & Send Training Access</button>
-                </form>
+                <a href="/hire/{app_row['id']}" onclick="return confirm('Hire this applicant and send training access?')" style="display:inline-block;margin-top:10px;padding:6px 14px;background:#27ae60;color:#fff;border-radius:4px;text-decoration:none;font-size:0.9em;">Hire &amp; Send Training Access</a>
                 '''
 
             html += f'''
@@ -1993,12 +1991,10 @@ def view_applications():
                 <p style="margin-top:8px;"><strong>Schedule interview:</strong> {contact_html}</p>
                 <p style="margin-top:8px;"><strong>Phone interview:</strong> {interview_btn}</p>
                 {hire_button}
-                <form method="POST" action="/update-status/{app_row['id']}" style="display:inline-block; margin-left:10px;">
-                    <select name="status" onchange="this.form.submit()" style="padding:4px 8px; border-radius:4px; border:1px solid #ccc; font-size:13px;">
-                        {''.join(f'<option value="{s}" {"selected" if app_row.get("status")==s else ""}>{s}</option>'
-                            for s in ['Applied','Reviewing','Vetted','Hired','Onboarding','Training','Active','Scheduling'])}
-                    </select>
-                </form>
+                <select name="status" onchange="fetch('/update-status/{app_row['id']}',{{method:'POST',headers:{{'Content-Type':'application/x-www-form-urlencoded'}},body:'status='+this.value}}).then(()=>{{}})" style="padding:4px 8px; border-radius:4px; border:1px solid #ccc; font-size:13px;">
+                {''.join(f'<option value="{s}" {"selected" if app_row.get("status")==s else ""}>{s}</option>'
+                for s in ['Applied','Reviewing','Vetted','Hired','Onboarding','Training','Active','Scheduling'])}
+                </select>
                 <a href="/delete/{app_row['id']}" onclick="return confirm('Delete this application?')" style="display:inline-block;margin-top:10px;padding:6px 14px;background:#e74c3c;color:#fff;border-radius:4px;text-decoration:none;font-size:0.9em;">Delete</a>
             </div>
             '''
