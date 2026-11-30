@@ -1999,9 +1999,7 @@ def view_applications():
                             for s in ['Applied','Reviewing','Vetted','Hired','Onboarding','Training','Active','Scheduling'])}
                     </select>
                 </form>
-                <form method="POST" action="/delete/{app_row['id']}" onsubmit="return confirm('Delete this application?');" style="display:inline-block; margin-top:10px; box-shadow:none; padding:0; background:none;">
-                    <button class="btn btn-danger" type="submit">Delete</button>
-                </form>
+                <a href="/delete/{app_row['id']}" onclick="return confirm('Delete this application?')" style="display:inline-block;margin-top:10px;padding:6px 14px;background:#e74c3c;color:#fff;border-radius:4px;text-decoration:none;font-size:0.9em;">Delete</a>
             </div>
             '''
     html += '</form>  <!-- end bulk-email-form -->'
