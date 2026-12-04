@@ -5846,7 +5846,7 @@ def schedule_calendar():
     html += "<a href='" + prev_url + "'>&larr; Prev</a>"
     html += "<strong style='font-size:1.1rem;'>" + title + "</strong>"
     html += "<a href='" + next_url + "'>Next &rarr;</a>"
-    html += "<a href='/schedule/new' style='margin-left:12px;background:#27ae60;'>+ New Job</a>"
+    html += "<a href='/schedule/add-wizard' style='margin-left:12px;background:#27ae60;'>+ New Job</a>"
     html += "</div>"
     if view == 'month':
         html += "<div class='month-grid'>"
