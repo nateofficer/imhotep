@@ -5101,6 +5101,387 @@ def job_form_html(job, crew_by_role, lead_role, customers, roster, action_url, t
     '''
 
 
+WIZ_CSS = '<style>.wiz{max-width:560px;margin:60px auto;background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.10);padding:40px 36px}.wiz h2{color:#2c3e50;margin-bottom:8px;font-size:1.5em}.wiz p{color:#666;margin-bottom:24px}.step-ind{color:#aaa;font-size:.85em;margin-bottom:18px}.banner{background:#eaf6ff;border-left:4px solid #3498db;padding:10px 16px;border-radius:0 7px 7px 0;margin-bottom:24px;color:#2c3e50;font-weight:600}.wlabel{font-weight:600;color:#2c3e50;display:block;margin-bottom:8px}.winput,.wselect{width:100%;padding:11px 14px;border:1px solid #ddd;border-radius:7px;font-size:1em;margin-bottom:20px;box-sizing:border-box}.wnext{background:#3498db;color:#fff;padding:13px 32px;border:none;border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;width:100%}.wback{color:#888;font-size:.9em;display:block;margin-top:14px;text-align:center;text-decoration:none}.wyes{background:#2ecc71;color:#fff;display:inline-block;padding:14px 32px;border-radius:8px;font-size:1.05em;font-weight:600;text-decoration:none;margin-right:12px}.wno{background:#e74c3c;color:#fff;display:inline-block;padding:14px 32px;border-radius:8px;font-size:1.05em;font-weight:600;text-decoration:none}.tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}.tile{border:2px solid #ddd;border-radius:8px;padding:14px 10px;text-align:center;cursor:pointer;background:#fff;font-size:.95em}.tile input{display:none}.tile.sel{border-color:#3498db;background:#eaf6ff;font-weight:600}.recur-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px}.staff-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}.sitem{display:flex;align-items:center;gap:10px;padding:10px 14px;border:2px solid #eee;border-radius:8px;cursor:pointer}.sitem:hover{border-color:#3498db;background:#eaf6ff}.sitem input{cursor:pointer;width:18px;height:18px}.ctbl{width:100%;border-collapse:collapse;margin:20px 0}.ctbl td{padding:10px 12px;border-bottom:1px solid #f0f0f0;vertical-align:top}.ctbl td:first-child{font-weight:600;color:#555;width:38%;white-space:nowrap}.ctbl td:last-child{color:#2c3e50}.save-btn{background:#2ecc71;color:#fff;padding:14px 32px;border:none;border-radius:8px;font-size:1.05em;font-weight:600;cursor:pointer;width:100%;margin-top:8px}.or-div{text-align:center;color:#aaa;margin:8px 0 16px;font-size:.9em}</style>'
+
+
+@app.route('/schedule/add-wizard', methods=['GET'])
+def schedule_wizard_start():
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 1 of 7</div>'
+        '<h2>&#128197; Add an Appointment</h2>'
+        '<p>Do you have a client to add to the schedule?</p>'
+        '<a href="/schedule/add-wizard/step2" class="wyes">&#10003; Yes, add a client</a>'
+        '<a href="/schedule" class="wno">&#10005; No, go back</a>'
+        '</div>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/step2', methods=['GET'])
+def schedule_wizard_step2():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT id, name FROM customers ORDER BY name')
+    customers = cursor.fetchall()
+    conn.close()
+    options = ''.join(
+        '<option value="{}">{}</option>'.format(c['id'], c['name'])
+        for c in customers
+    )
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 2 of 7</div>'
+        '<h2>&#128100; Who is the client?</h2>'
+        '<form method="POST" action="/schedule/add-wizard/step3">'
+        '<label class="wlabel">Pick an existing client:</label>'
+        '<select name="customer_id" class="wselect" id="esel" '
+        'onchange="document.getElementById(\'nname\').value=\'\'">'
+        '<option value="">-- Select a client --</option>'
+        + options +
+        '</select>'
+        '<div class="or-div">&mdash; or type a new client name &mdash;</div>'
+        '<label class="wlabel">New client name:</label>'
+        '<input type="text" name="new_client_name" id="nname" class="winput" '
+        'placeholder="e.g. Maria Garcia" '
+        'oninput="document.getElementById(\'esel\').value=\'\'">'
+        '<button type="submit" class="wnext">Next &rarr;</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard" class="wback">&#8592; Back</a>'
+        '</div>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/step3', methods=['POST'])
+def schedule_wizard_step3():
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    if not customer_id and not new_client_name:
+        return '<p style="color:red;padding:20px;">Please select or enter a client name. <a href="/schedule/add-wizard/step2">Back</a></p>'
+    prefill_address = ''
+    client_display = new_client_name
+    if customer_id:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT name, address FROM customers WHERE id=%s', (customer_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            client_display = row['name']
+            prefill_address = row.get('address') or ''
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 3 of 7</div>'
+        '<div class="banner">&#128100; ' + client_display + '</div>'
+        '<h2>&#127968; What is the address?</h2>'
+        '<form method="POST" action="/schedule/add-wizard/step4">'
+        '<input type="hidden" name="customer_id" value="' + customer_id + '">'
+        '<input type="hidden" name="new_client_name" value="' + new_client_name + '">'
+        '<label class="wlabel">Service address:</label>'
+        '<input type="text" name="address" class="winput" value="' + prefill_address + '" '
+        'placeholder="e.g. 123 Main St, Las Vegas, NV 89101" required>'
+        '<button type="submit" class="wnext">Next &rarr;</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard/step2" class="wback">&#8592; Back</a>'
+        '</div>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/step4', methods=['POST'])
+def schedule_wizard_step4():
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    address = request.form.get('address', '').strip()
+    client_display = new_client_name
+    if customer_id:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT name FROM customers WHERE id=%s', (customer_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            client_display = row['name']
+    service_types = [
+        ('Standard Clean', '&#127968;'),
+        ('Deep Clean', '&#10024;'),
+        ('Move-Out Clean', '&#128666;'),
+        ('Airbnb/Short-Term Rental', '&#127963;'),
+        ('Post-Construction', '&#127959;'),
+        ('Office/Commercial', '&#127970;'),
+    ]
+    tiles = ''
+    for stype, icon in service_types:
+        tiles += ('<label class="tile" onclick="selTile(this)"><input type="radio" name="service_type" value="' + stype + '" required>' + icon + '<br>' + stype + '</label>')
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 4 of 7</div>'
+        '<div class="banner">&#128100; ' + client_display + ' &nbsp;&#183;&nbsp; ' + address + '</div>'
+        '<h2>&#129529; Type of clean?</h2>'
+        '<form method="POST" action="/schedule/add-wizard/step5">'
+        '<input type="hidden" name="customer_id" value="' + customer_id + '">'
+        '<input type="hidden" name="new_client_name" value="' + new_client_name + '">'
+        '<input type="hidden" name="address" value="' + address + '">'
+        '<div class="tile-grid">' + tiles + '</div>'
+        '<button type="submit" class="wnext">Next &rarr;</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard/step3" class="wback">&#8592; Back</a>'
+        '</div>'
+        '<script>function selTile(el){document.querySelectorAll(".tile").forEach(b=>b.classList.remove("sel"));el.classList.add("sel");el.querySelector("input").checked=true;}</script>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/step5', methods=['POST'])
+def schedule_wizard_step5():
+    import datetime
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    address = request.form.get('address', '').strip()
+    service_type = request.form.get('service_type', '').strip()
+    client_display = new_client_name
+    if customer_id:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT name FROM customers WHERE id=%s', (customer_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            client_display = row['name']
+    today = datetime.date.today().isoformat()
+    recur_tiles = (
+        '<label class="tile" onclick="selTile(this)"><input type="radio" name="recurrence" value="once" required>&#128197;<br>One-Time</label>'
+        '<label class="tile" onclick="selTile(this)"><input type="radio" name="recurrence" value="biweekly">&#128260;<br>Bi-Weekly</label>'
+        '<label class="tile" onclick="selTile(this)"><input type="radio" name="recurrence" value="monthly">&#128197;<br>Monthly</label>'
+    )
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 5 of 7</div>'
+        '<div class="banner">&#128100; ' + client_display + ' &nbsp;&#183;&nbsp; ' + service_type + '</div>'
+        '<h2>&#128197; When is the appointment?</h2>'
+        '<form method="POST" action="/schedule/add-wizard/step6">'
+        '<input type="hidden" name="customer_id" value="' + customer_id + '">'
+        '<input type="hidden" name="new_client_name" value="' + new_client_name + '">'
+        '<input type="hidden" name="address" value="' + address + '">'
+        '<input type="hidden" name="service_type" value="' + service_type + '">'
+        '<label class="wlabel">Date:</label>'
+        '<input type="date" name="scheduled_date" class="winput" value="' + today + '" required>'
+        '<label class="wlabel">Time (optional):</label>'
+        '<input type="time" name="scheduled_time" class="winput" value="09:00">'
+        '<label class="wlabel">How often?</label>'
+        '<div class="recur-grid">' + recur_tiles + '</div>'
+        '<button type="submit" class="wnext">Next &rarr;</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard/step4" class="wback">&#8592; Back</a>'
+        '</div>'
+        '<script>function selTile(el){document.querySelectorAll(".tile").forEach(b=>b.classList.remove("sel"));el.classList.add("sel");el.querySelector("input").checked=true;}</script>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/step6', methods=['POST'])
+def schedule_wizard_step6():
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    address = request.form.get('address', '').strip()
+    service_type = request.form.get('service_type', '').strip()
+    scheduled_date = request.form.get('scheduled_date', '').strip()
+    scheduled_time = request.form.get('scheduled_time', '').strip()
+    recurrence = request.form.get('recurrence', 'once').strip()
+    client_display = new_client_name
+    if customer_id:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT name FROM customers WHERE id=%s', (customer_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            client_display = row['name']
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute('SELECT id, first_name, last_name FROM staff WHERE active=1 ORDER BY first_name')
+        staff_rows = cursor.fetchall()
+    except Exception:
+        try:
+            cursor.execute('SELECT id, first_name, last_name FROM staff ORDER BY first_name')
+            staff_rows = cursor.fetchall()
+        except Exception:
+            staff_rows = []
+    conn.close()
+    recur_label = {'once': 'One-Time', 'biweekly': 'Bi-Weekly', 'monthly': 'Monthly'}.get(recurrence, recurrence)
+    hidden = (
+        '<input type="hidden" name="customer_id" value="' + customer_id + '">'
+        '<input type="hidden" name="new_client_name" value="' + new_client_name + '">'
+        '<input type="hidden" name="address" value="' + address + '">'
+        '<input type="hidden" name="service_type" value="' + service_type + '">'
+        '<input type="hidden" name="scheduled_date" value="' + scheduled_date + '">'
+        '<input type="hidden" name="scheduled_time" value="' + scheduled_time + '">'
+        '<input type="hidden" name="recurrence" value="' + recurrence + '">'
+    )
+    if staff_rows:
+        staff_html = '<p style="color:#666;margin-bottom:16px;">Select all staff going to this job:</p><div class="staff-list">'
+        for s in staff_rows:
+            full = s['first_name'] + ' ' + s['last_name']
+            staff_html += '<label class="sitem"><input type="checkbox" name="staff_ids" value="' + str(s['id']) + '"> ' + full + '</label>'
+        staff_html += '</div>'
+    else:
+        staff_html = '<p style="color:#999;font-size:.9em;">No staff found — you can assign staff later.</p>'
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 6 of 7</div>'
+        '<div class="banner">&#128100; ' + client_display + ' &nbsp;&#183;&nbsp; ' + scheduled_date + ' &nbsp;&#183;&nbsp; ' + recur_label + '</div>'
+        '<h2>&#128119; Staff assignment</h2>'
+        '<form method="POST" action="/schedule/add-wizard/confirm">'
+        + hidden + staff_html +
+        '<label class="wlabel">Notes (optional):</label>'
+        '<input type="text" name="notes" class="winput" placeholder="e.g. Gate code 1234">'
+        '<button type="submit" class="wnext">Review &rarr;</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard/step5" class="wback">&#8592; Back</a>'
+        '</div>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/confirm', methods=['POST'])
+def schedule_wizard_confirm():
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    address = request.form.get('address', '').strip()
+    service_type = request.form.get('service_type', '').strip()
+    scheduled_date = request.form.get('scheduled_date', '').strip()
+    scheduled_time = request.form.get('scheduled_time', '').strip()
+    recurrence = request.form.get('recurrence', 'once').strip()
+    staff_ids = request.form.getlist('staff_ids')
+    notes = request.form.get('notes', '').strip()
+    client_display = new_client_name
+    if customer_id:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT name FROM customers WHERE id=%s', (customer_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            client_display = row['name']
+    staff_names = []
+    if staff_ids and staff_ids != ['']:
+        conn = get_db()
+        cursor = conn.cursor()
+        ph = ','.join(['%s'] * len(staff_ids))
+        cursor.execute('SELECT first_name, last_name FROM staff WHERE id IN (' + ph + ')', staff_ids)
+        staff_names = [r['first_name'] + ' ' + r['last_name'] for r in cursor.fetchall()]
+        conn.close()
+    recur_label = {'once': 'One-Time', 'biweekly': 'Bi-Weekly', 'monthly': 'Monthly'}.get(recurrence, recurrence)
+    hidden = (
+        '<input type="hidden" name="customer_id" value="' + customer_id + '">'
+        '<input type="hidden" name="new_client_name" value="' + new_client_name + '">'
+        '<input type="hidden" name="address" value="' + address + '">'
+        '<input type="hidden" name="service_type" value="' + service_type + '">'
+        '<input type="hidden" name="scheduled_date" value="' + scheduled_date + '">'
+        '<input type="hidden" name="scheduled_time" value="' + scheduled_time + '">'
+        '<input type="hidden" name="recurrence" value="' + recurrence + '">'
+        '<input type="hidden" name="notes" value="' + notes + '">'
+        + ''.join('<input type="hidden" name="staff_ids" value="' + sid + '">' for sid in staff_ids)
+    )
+    staff_cell = '<br>'.join(staff_names) if staff_names else '(none assigned)'
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz">'
+        '<div class="step-ind">Step 7 of 7</div>'
+        '<h2>&#9989; Confirm Appointment</h2>'
+        '<p>Does everything look right?</p>'
+        '<table class="ctbl">'
+        '<tr><td>&#128100; Client</td><td>' + client_display + '</td></tr>'
+        '<tr><td>&#127968; Address</td><td>' + address + '</td></tr>'
+        '<tr><td>&#129529; Clean Type</td><td>' + service_type + '</td></tr>'
+        '<tr><td>&#128197; Date</td><td>' + scheduled_date + ' at ' + (scheduled_time or 'TBD') + '</td></tr>'
+        '<tr><td>&#128260; Recurrence</td><td>' + recur_label + '</td></tr>'
+        '<tr><td>&#128119; Staff</td><td>' + staff_cell + '</td></tr>'
+        '<tr><td>&#128221; Notes</td><td>' + (notes or '&mdash;') + '</td></tr>'
+        '</table>'
+        '<form method="POST" action="/schedule/add-wizard/save">'
+        + hidden +
+        '<button type="submit" class="save-btn">&#127881; Save to Schedule</button>'
+        '</form>'
+        '<a href="/schedule/add-wizard/step6" class="wback">&#8592; Edit</a>'
+        '</div>'
+    )
+    return html
+
+
+@app.route('/schedule/add-wizard/save', methods=['POST'])
+def schedule_wizard_save():
+    import datetime
+    customer_id = request.form.get('customer_id', '').strip()
+    new_client_name = request.form.get('new_client_name', '').strip()
+    address = request.form.get('address', '').strip()
+    service_type = request.form.get('service_type', '').strip()
+    scheduled_date = request.form.get('scheduled_date', '').strip()
+    scheduled_time = request.form.get('scheduled_time', '').strip() or None
+    recurrence = request.form.get('recurrence', 'once').strip()
+    staff_ids = request.form.getlist('staff_ids')
+    notes = request.form.get('notes', '').strip()
+    conn = get_db()
+    cursor = conn.cursor()
+    if not customer_id and new_client_name:
+        cursor.execute('INSERT INTO customers (name, address) VALUES (%s, %s)', (new_client_name, address))
+        conn.commit()
+        customer_id = cursor.lastrowid
+    if not customer_id:
+        conn.close()
+        return '<p style="color:red;padding:20px;">Error: no client identified. <a href="/schedule/add-wizard">Start over</a></p>'
+    recurrence_rule = None
+    if recurrence == 'biweekly':
+        recurrence_rule = 'FREQ=WEEKLY;INTERVAL=2'
+    elif recurrence == 'monthly':
+        recurrence_rule = 'FREQ=MONTHLY'
+    cursor.execute(
+        "INSERT INTO cleaning_jobs (customer_id, scheduled_date, scheduled_time, service_type, status, recurrence_rule, notes) VALUES (%s, %s, %s, %s, 'Scheduled', %s, %s)",
+        (customer_id, scheduled_date, scheduled_time, service_type, recurrence_rule, notes)
+    )
+    conn.commit()
+    job_id = cursor.lastrowid
+    if staff_ids and staff_ids != ['']:
+        for sid in staff_ids:
+            if sid:
+                try:
+                    cursor.execute('INSERT INTO job_assignments (job_id, staff_id) VALUES (%s, %s)', (job_id, sid))
+                except Exception:
+                    pass
+        conn.commit()
+    conn.close()
+    recur_label = {'once': 'One-Time', 'biweekly': 'Bi-Weekly', 'monthly': 'Monthly'}.get(recurrence, recurrence)
+    html = STYLE + admin_nav()
+    html += WIZ_CSS
+    html += (
+        '<div class="wiz" style="text-align:center;margin-top:80px;">'
+        '<div style="font-size:3em;margin-bottom:16px;">&#127881;</div>'
+        '<h2 style="color:#27ae60;">Appointment Saved!</h2>'
+        '<p>&#128100; ' + (new_client_name or 'Client') + '<br>'
+        '&#128197; ' + scheduled_date + ' &nbsp;&#183;&nbsp; ' + recur_label + '<br>'
+        '&#129529; ' + service_type + '</p>'
+        '<a href="/schedule" style="display:inline-block;padding:12px 28px;border-radius:8px;background:#27ae60;color:#fff;font-weight:600;text-decoration:none;margin:6px;">&#128197; View Calendar</a>'
+        '<a href="/schedule/add-wizard" style="display:inline-block;padding:12px 28px;border-radius:8px;background:#3498db;color:#fff;font-weight:600;text-decoration:none;margin:6px;">&#43; Add Another</a>'
+        '</div>'
+    )
+    return html
+
+
 @app.route('/schedule')
 @login_required
 def schedule_list():
